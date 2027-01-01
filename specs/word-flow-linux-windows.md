@@ -138,13 +138,13 @@ When insertion fails or is off, the text is still kept as the last transcript.
 
 **Choice of microphone in Settings**
 
-- **Built-in microphone** (default, by the owner's request).
-- **Follow the system**: whatever the system's input is set to.
+- **Follow the system** (default, by the owner's decision of 1 January 2027): whatever the system's input is set to.
+- **Built-in microphone**.
 - Every other connected microphone, by name. Store its stable identifier, not its name.
 
 If the chosen microphone is not connected, use the system's input and show "Not connected" beside the saved choice. Computers without a built-in microphone do the same. Refresh the list when the window opens and when devices change. Never list monitors or loopbacks of speakers.
 
-This differs from the Mac app, whose default follows the system.
+The Mac app's default follows the system too.
 
 ### 4.4 Speech engine
 
@@ -373,7 +373,7 @@ Chromium, Electron, GTK, Qt and Firefox differ in how well they announce text fi
 ## 8. Linux: microphone, tray, login, files
 
 - **Microphone:** PipeWire's native API, sources only. Recognise the built-in microphone by its properties (an internal form factor, or a PCI or SoundWire device with an internal microphone port), not by its name. On many laptops the headset jack and the built-in microphone are two ports of one device, so check the port. Create the stream on key down and destroy it on release, so GNOME's microphone indicator is truthful.
-- **Bluetooth:** opening a headset's microphone can switch it to call quality, which lowers music quality for a moment. That is another reason for the built-in default.
+- **Bluetooth:** opening a headset's microphone can switch it to call quality, which lowers music quality for a moment. Choosing the built-in microphone in Settings avoids that.
 - **Permission:** Linux has no microphone permission for apps installed this way. Do not invent one.
 - **Tray:** StatusNotifierItem. Ubuntu shows these through an extension it ships. If no tray exists, the app still works and Settings opens by launching it again.
 - **Start at login:** `~/.config/autostart/io.github.mghhrn.wordflow.desktop`.

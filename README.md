@@ -44,6 +44,8 @@ sure that the file is the right one, compare its SHA-256: `certutil -hashfile Wo
 Everything else is behind the icon at the right end of the taskbar; Windows may hide it behind the small arrow. Starting
 Word Flow a second time opens its settings too.
 
+**Microphone.** Word Flow records from the one that Windows uses. Settings, General lets you choose another.
+
 **Where things are.** Settings in `%APPDATA%\Word Flow`, downloaded languages in `%LOCALAPPDATA%\Word Flow`. "Start at
 login" is an entry in your own `Run` key.
 

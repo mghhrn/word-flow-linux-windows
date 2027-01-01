@@ -328,7 +328,7 @@ impl Surroundings for Desk {
         self.probe.shell.announced_focus().ok()?;
         let language = self.probe.writing.language();
         Some(Ok(DictationPlan {
-            microphone: Microphone::BuiltIn,
+            microphone: Microphone::default(),
             language: language.into(),
             model: bundled_model(language),
             words: Vec::new(),

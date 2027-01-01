@@ -223,11 +223,11 @@ impl SettingsWindow {
         };
         let system = microphones.system.as_ref().map(|source| source.name.as_str());
         let mut choices = vec![
+            (Microphone::System, with_name("Follow the system", system)),
             (
                 Microphone::BuiltIn,
                 with_name("Built-in microphone", built_in.as_ref().map(|source| source.name.as_str())),
             ),
-            (Microphone::System, with_name("Follow the system", system)),
         ];
         let others = microphones.sources.iter().filter(|source| Some(&source.id) != built_in.as_ref().map(|it| &it.id));
         choices.extend(others.map(|source| (Microphone::Device(source.id.clone()), source.name.clone())));

@@ -130,6 +130,13 @@ mod tests {
     }
 
     #[test]
+    fn the_microphone_of_the_system_until_another_is_chosen() {
+        assert_eq!(Settings::from_json("{}").unwrap().microphone, Microphone::System);
+        let chosen = Settings { microphone: Microphone::BuiltIn, ..Default::default() };
+        assert_eq!(Settings::from_json(&chosen.to_json()), Some(chosen));
+    }
+
+    #[test]
     fn choices_are_remembered() {
         let changed = Settings {
             hold_key: HoldKey::Other(99),

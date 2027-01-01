@@ -25,9 +25,10 @@ pub trait AudioRecording: Send + Sync {
 #[derive(Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Microphone {
+    /// Whatever the system uses at the moment.
     #[default]
-    BuiltIn,
     System,
+    BuiltIn,
     /// The system's stable identifier, never its name.
     Device(String),
 }
