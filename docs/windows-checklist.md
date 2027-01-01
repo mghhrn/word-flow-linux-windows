@@ -15,8 +15,8 @@ not apply, for example because you do not have the app, skip it.
 3. Click **Install**, wait, and click **Finish**.
    - ☐ It ends without an error and never asks for an administrator password.
    - ☐ A window opens: "Hold Right Ctrl, speak, then release."
-   - ☐ It shows the name of your microphone, with a tick. If it says that Windows blocks the microphone, click
-     **Allow…**, turn on "Let desktop apps access your microphone", and come back.
+   - ☐ It shows the name of your microphone, with a tick. If it says "Windows keeps apps from using
+     the microphone", click **Allow…**, turn on "Let desktop apps access your microphone", and come back.
 
 ## 2. Your first dictation (2 minutes)
 
@@ -93,6 +93,7 @@ Each time: copy, dictate a sentence in Notepad, then paste with Ctrl+V where it 
 Only if you do not want to keep it. Send the report first.
 
 Open **Settings** of Windows, **Apps**, **Installed apps**, find **Word Flow**, click the three dots and **Uninstall**.
+A window of Word Flow opens: click **Uninstall** there too.
 
 - ☐ It asks whether to remove your settings too. Click **Yes**.
 - ☐ The icon is gone from the taskbar, and Word Flow is gone from the Start menu.

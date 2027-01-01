@@ -84,6 +84,20 @@ Picture '09-switched-language'
 Start-Sleep 1
 Check 'Ctrl+Alt+L switches to Persian' ((Get-Content "$env:APPDATA\Word Flow\settings.json" -Raw) -match '"language": "fa"')
 
+# A real download, started by the button as a person does it. The numbers are those of settings.rs.
+Tap 0x11, 0x09
+Start-Sleep 1
+$action = [Native]::GetDlgItem($window, 43)
+[Native]::SetText([Native]::GetDlgItem($window, 41), 'French')
+Check 'French can be downloaded' (WaitFor { [Native]::Text($action) -eq 'Download' } 5)
+[Native]::Press($action)
+$french = "$env:LOCALAPPDATA\Word Flow\fr-de.tzf"
+Check 'the download from Hugging Face works' (WaitFor { Test-Path $french } 60)
+Start-Sleep 1
+Picture '10-downloaded'
+Check 'nothing half done is left' (@(Get-ChildItem "$env:LOCALAPPDATA\Word Flow\.partial" -ErrorAction SilentlyContinue).Count -eq 0)
+[Native]::SetText([Native]::GetDlgItem($window, 41), '')
+
 # The report, from the running copy and from the command line.
 $report = Start-Process $exe '--report' -Wait -PassThru -RedirectStandardOutput "$Out\report.txt"
 $text = Get-Content "$Out\report.txt" -Raw -Encoding UTF8
