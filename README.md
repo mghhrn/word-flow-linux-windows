@@ -6,7 +6,7 @@ sibling of the Mac app.
 **State**
 
 - **Windows:** the whole app, version 0.1.0, for Windows 11 on Intel and AMD computers. Automated tests have run it on
-  Windows; nobody has used it in everyday work yet.
+  Windows, and one person has tried it on [their own computer](#tested-on).
 - **Linux:** milestone 1. There is no finished app yet, only a test app that finds out what works on a computer: Ubuntu
   26.04, GNOME 50, Wayland.
 
@@ -54,6 +54,14 @@ should go too.
 
 **Report.** Settings, About, Show Report. Or `word-flow --report > report.txt` in the program folder. It holds no
 dictated text, word hints, window titles, and neither your name nor your computer's. Nothing sends it but you.
+
+### Tested on
+
+Computers on which a person, not only an automated test, has dictated with it:
+
+| Computer | Windows | Processor | Memory | Microphone | Dictated into |
+|---|---|---|---|---|---|
+| HP Victus 15 (15-fb2xxx) | 11 Pro 25H2 | AMD Ryzen 5 8645HS | 16 GB | Headset, plugged in | Telegram |
 
 ### Known limits on Windows
 
