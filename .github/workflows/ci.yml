@@ -35,7 +35,7 @@ jobs:
         # Not --all: that would also rewrite the engine in vendor/.
         run: >-
           cargo fmt --check -p wordflow-core -p wordflow-engine -p wordflow-packs -p wordflow-keywatch
-          -p wordflow-linux-app -p wordflow-dev
+          -p wordflow-linux-app -p wordflow-windows-app -p wordflow-dev
       - name: Findings
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Tests
@@ -62,6 +62,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup show
+      - uses: actions/cache@v4
+        with:
+          path: |
+            vendor
+            models
+          key: engine-${{ runner.os }}-${{ hashFiles('scripts/fetch-engine.sh') }}
+      - name: Engine and models
+        run: sh scripts/fetch-engine.sh
       - name: The whole service with a virtual keyboard
         run: |
           cargo test --locked -p wordflow-keywatch --no-run
@@ -84,10 +92,78 @@ jobs:
         shell: bash
         run: sh scripts/fetch-engine.sh
       - name: Findings
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: >-
+          cargo clippy --locked --all-targets -p wordflow-core -p wordflow-engine -p wordflow-packs
+          -p wordflow-windows-app -p wordflow-dev -- -D warnings
       - name: Tests
-        run: cargo test --locked
+        run: >-
+          cargo test --locked -p wordflow-core -p wordflow-engine -p wordflow-packs -p wordflow-windows-app
+          -p wordflow-dev
       - name: The same text as the Mac app
         run: |
           cargo run --locked --release -p wordflow-dev -- same testdata
           cargo run --locked --release -p wordflow-dev -- same testdata/fa fa
+
+  # The file that people get. Built without any Microsoft software, in the same image as on a Mac.
+  windows-installer:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            vendor
+            models
+          key: engine-${{ runner.os }}-${{ hashFiles('scripts/fetch-engine.sh') }}
+      - name: Engine and models
+        run: sh scripts/fetch-engine.sh
+      - run: docker build -t wordflow-windows packaging/windows
+      - name: Installer
+        run: docker run --rm -v "$PWD":/src -w /src wordflow-windows packaging/windows/build-installer.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/Word-Flow-Setup-*
+      - name: Tests to run on Windows
+        run: >-
+          docker run --rm -v "$PWD":/src -w /src wordflow-windows packaging/windows/build-tests.sh tests-for-windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tests-for-windows
+          path: tests-for-windows
+
+  # Real Windows: the desktop parts with real windows and keys, then the installer from start to end.
+  windows-desktop:
+    needs: windows-installer
+    strategy:
+      fail-fast: false
+      matrix:
+        # The second one runs the same Intel program through emulation.
+        machine: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.machine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+      - name: Unit tests of this build
+        if: always()
+        shell: pwsh
+        run: |
+          $failed = 0
+          foreach ($test in Get-ChildItem tests-for-windows\*.exe -Exclude desktop.exe, dev.exe, word_flow.exe) {
+            Write-Host $test.Name
+            & $test.FullName; if ($LASTEXITCODE) { $failed++ }
+          }
+          exit $failed
+      - name: Real windows, keys and clipboard
+        if: always()
+        shell: pwsh
+        run: .\tests-for-windows\desktop.exe --ignored --test-threads=1 --nocapture
+      - name: Install, try and remove
+        if: always()
+        shell: pwsh
+        run: packaging\windows\try.ps1 -Installer (Get-Item windows-installer\*.exe).FullName -Out pictures -Dev tests-for-windows\dev.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.machine }}
+          path: pictures
