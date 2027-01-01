@@ -6,6 +6,8 @@ sibling of the Mac app.
 **State:** milestone 1. There is no finished app yet, only a test app that finds out what works on a computer: Ubuntu
 26.04, GNOME 50, Wayland. Windows comes later; only the shared parts are built for it.
 
+[The specification](specs/word-flow-linux-windows.md) says what to build and in which order.
+
 ## The parts
 
 | Folder | What it is | What it can see |
