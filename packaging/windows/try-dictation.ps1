@@ -12,22 +12,34 @@ $settingsFile = "$env:APPDATA\Word Flow\settings.json"
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $began = Get-Date
 
-# Holds the key while a recording plays.
+# What Windows itself notes about the microphone: 0 as the end means that Word Flow is using it now.
+function MicrophoneIsOpen {
+    $notes = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged'
+    $own = Get-ChildItem $notes -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match 'word-flow.exe$' }
+    if (-not $own) { return $null }
+    return $own.GetValue('LastUsedTimeStop') -eq 0
+}
+
+# Holds the key while a recording plays, and watches the network and the microphone meanwhile.
+$script:connections = 0
+$script:open = @()
 function Dictate([string]$recording, [string]$picture) {
-    $player = New-Object System.Media.SoundPlayer (Resolve-Path $recording).Path
+    $file = Get-Item $recording
+    $player = New-Object System.Media.SoundPlayer $file.FullName
     $player.Load()
+    $own = (Running)[0].Id
     [Native]::Down(0xA3, $true)
     Start-Sleep -Milliseconds 700
-    if ($picture) {
-        $player.Play()
-        Start-Sleep -Milliseconds 2500
-        Picture $picture
-        $seconds = ((Get-Item $recording).Length - 44) / 32000
-        Start-Sleep -Milliseconds ([int]([math]::Max(0, $seconds - 2.0) * 1000))
-    } else {
-        $player.PlaySync()
+    $player.Play()
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $length = ($file.Length - 44) / 32000 + 0.5
+    while ($clock.Elapsed.TotalSeconds -lt $length) {
+        if ($picture -and $clock.Elapsed.TotalSeconds -gt 2.5) { Picture $picture; $picture = '' }
+        $script:connections += @(Get-NetTCPConnection -OwningProcess $own -ErrorAction SilentlyContinue).Count
+        $script:connections += @(Get-NetUDPEndpoint -OwningProcess $own -ErrorAction SilentlyContinue).Count
+        $script:open += MicrophoneIsOpen
+        Start-Sleep -Milliseconds 200
     }
-    Start-Sleep -Milliseconds 400
     [Native]::Up(0xA3, $true)
 }
 function Words([string]$text) { ($text.ToLowerInvariant() -replace '[^\p{L}\p{M}\p{N}\u200c ]', ' ' -replace '\s+', ' ').Trim() }
@@ -98,6 +110,30 @@ if (HasFocus 'try terminal') {
     Get-Process cmd -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -gt $began } | Stop-Process -Force
     Start-Sleep 2
 } else { Check 'a terminal opens' $false; Picture '23-terminal' }
+
+# The rules of section 2, before browsers keep what is in their pages.
+Start-Sleep 2
+Write-Host "microphone during the dictations: $($script:open | Group-Object | ForEach-Object { "$($_.Name) $($_.Count) times" })"
+Check 'Windows saw the microphone in use while the key was held' ($script:open -contains $true)
+Check 'the microphone is closed afterwards' ((MicrophoneIsOpen) -eq $false)
+Check 'no network connection during any dictation' ($script:connections -eq 0)
+$phrase = 'what your country can do'
+$searched = 0
+$holding = foreach ($found in Get-ChildItem $env:USERPROFILE, $env:ProgramData -Recurse -File -Force -ErrorAction SilentlyContinue |
+    Where-Object { $_.LastWriteTime -gt $began -and $_.Length -lt 50MB }) {
+    try {
+        $stream = [IO.File]::Open($found.FullName, 'Open', 'Read', 'ReadWrite, Delete')
+        $bytes = New-Object byte[] $stream.Length
+        $stream.Read($bytes, 0, $bytes.Length) | Out-Null
+        $stream.Dispose()
+        $searched++
+        $text = [Text.Encoding]::Latin1.GetString($bytes)
+        $patterns = $phrase, [Text.Encoding]::Latin1.GetString([Text.Encoding]::Unicode.GetBytes($phrase))
+        if ($patterns | Where-Object { $text.Contains($_, [StringComparison]::Ordinal) }) { $found.FullName }
+    } catch { }
+}
+$holding | ForEach-Object { Write-Host "  holds the sentence: $_" }
+Check "the sentence is in none of the $searched files changed since" ($searched -gt 0 -and -not $holding)
 
 # Browsers. The page shows in its title what its field holds, and what was typed into the password field.
 $page = "$env:TEMP\try.html"
