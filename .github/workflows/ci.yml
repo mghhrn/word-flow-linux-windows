@@ -157,16 +157,19 @@ jobs:
           exit $failed
       - name: Real windows, keys and clipboard
         if: always()
+        timeout-minutes: 3
         shell: pwsh
         run: .\tests-for-windows\desktop.exe --ignored --test-threads=1 --nocapture
       - name: Install, try and remove
         if: always()
+        timeout-minutes: 8
         shell: pwsh
         run: packaging\windows\try.ps1 -Installer (Get-Item windows-installer\*.exe).FullName -Out pictures -Dev tests-for-windows\dev.exe
       # A virtual sound cable: what a program plays is what the microphone hears. It has no driver for ARM.
       - uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
         if: always() && matrix.machine == 'windows-latest'
       - name: Dictate into real apps
+        timeout-minutes: 8
         if: always() && matrix.machine == 'windows-latest'
         shell: pwsh
         run: packaging\windows\try-dictation.ps1 -Installer (Get-Item windows-installer\*.exe).FullName -Out pictures

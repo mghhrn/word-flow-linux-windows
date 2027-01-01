@@ -1,4 +1,4 @@
-//! Developer tool: writes the icon of the program, and pictures of it and the capsule to look at.
+//! Developer tool: writes the icon of the program, the picture of the installer beside it, and pictures of it and the capsule to look at.
 //! `cargo run -p wordflow-windows-app --example pictures -- packaging/windows/word-flow.ico [folder]`
 
 use std::fs;
@@ -8,6 +8,7 @@ use wordflow_windows_app::shape::{Box2, Canvas, Icon, WHITE, draw_bars, icon};
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     fs::write(&arguments[0], ico(&[16, 20, 24, 32, 40, 48, 64, 256])).unwrap();
+    fs::write(Path::new(&arguments[0]).with_file_name("welcome.bmp"), welcome()).unwrap();
     let Some(folder) = arguments.get(1) else { return };
     for (name, kind) in [("normal", Icon::Normal), ("recording", Icon::Recording), ("attention", Icon::NeedsAttention)]
     {
@@ -24,6 +25,25 @@ fn main() {
         draw_bars(&mut canvas, whole, 4.0, bars, WHITE);
         fs::write(Path::new(folder).join(format!("{name}.bmp")), bmp(&canvas)).unwrap();
     }
+}
+
+/// The left side of the installer's first and last page, in the size and format it wants: 164 by 314, 24 bit.
+fn welcome() -> Vec<u8> {
+    let (width, height) = (164, 314);
+    let mut canvas = Canvas::new(width, height);
+    let whole = Box2 { x: 0.0, y: 0.0, width: width as f32, height: height as f32 };
+    canvas.rounded(whole, 0.0, [0.114, 0.114, 0.125, 1.0]);
+    let middle = Box2 { x: 0.0, y: 97.0, width: width as f32, height: 120.0 };
+    draw_bars(&mut canvas, middle, 2.4, Some([6.0, 9.0, 13.0, 17.0, 20.0, 17.0, 13.0, 9.0, 6.0]), WHITE);
+    let pixels: Vec<u8> =
+        upside_down(&canvas).chunks_exact(4).flat_map(|pixel| [pixel[0], pixel[1], pixel[2]]).collect();
+    let mut file = b"BM".to_vec();
+    file.extend([54 + pixels.len() as u32, 0, 54].into_iter().flat_map(u32::to_le_bytes));
+    let mut about = header(width, height as i32, pixels.len());
+    about[14] = 24; // bits per pixel
+    file.extend(about);
+    file.extend(pixels);
+    file
 }
 
 /// The header of a picture with 32 bits per pixel. Icons give twice the height, for a mask after the picture.

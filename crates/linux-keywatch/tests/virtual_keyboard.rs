@@ -94,8 +94,8 @@ fn says_only_what_it_may() {
     assert!(open_inputs() > 0);
     assert_eq!(app.said(), ["watching"]);
 
-    // Every key there is, except the hold key: silence.
-    (1..249).filter(|code| *code != 97).for_each(|code| keyboard.press(code));
+    // Every key there is, except the hold key: silence. Power, Sleep and Suspend would turn off the computer.
+    (1..249).filter(|code| ![97, 116, 142, 205].contains(code)).for_each(|code| keyboard.press(code));
     assert_eq!(app.said(), Vec::<String>::new());
 
     // A hold with key repeat, then one that turns into a shortcut, then one that starts as a shortcut.

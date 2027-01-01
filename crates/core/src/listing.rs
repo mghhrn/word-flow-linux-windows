@@ -75,7 +75,9 @@ fn row(choices: &Choices, pack: &Pack, language: &Language, is_active: bool) -> 
 fn detail(pack: &Pack, language: &Language, state: PackState, is_optional: bool) -> String {
     let mut parts = Vec::new();
     if language.native_name != language.name {
-        parts.push(language.native_name.clone());
+        // The mark keeps the numbers after a name from right to left in their place.
+        let is_from_the_right = language.native_name.chars().any(|c| matches!(c, '\u{590}'..='\u{8FF}'));
+        parts.push(format!("{}{}", language.native_name, if is_from_the_right { "\u{200E}" } else { "" }));
     }
     let size = format!("{:.0} MB", pack.size as f64 / 1e6);
     match state {
@@ -154,7 +156,7 @@ mod tests {
             (row.action, row.can_remove, row.detail)
         };
         assert_eq!(offer("en"), (None, false, "Built in".into()));
-        assert_eq!(offer("fa"), (Some(RowAction::Select), true, "فارسی · Built in".into()));
+        assert_eq!(offer("fa"), (Some(RowAction::Select), true, "فارسی\u{200E} · Built in".into()));
         assert_eq!(offer("uk"), (Some(RowAction::Add), false, "Українська · No download needed".into()));
         assert!(offer("de").1 && offer("de").2.starts_with("Deutsch · ") && offer("de").2.ends_with(" MB"));
         let spanish = offer("es");

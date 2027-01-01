@@ -24,7 +24,7 @@ if x86_64-w64-mingw32-objdump -p "$stage/word-flow.exe" | grep -i 'DLL Name: lib
     echo "The program needs a library of the compiler" >&2
     exit 1
 fi
-cp packaging/windows/word-flow.ico "$stage/"
+cp packaging/windows/word-flow.ico packaging/windows/welcome.bmp "$stage/"
 cp testdata/jfk.wav "$stage/test/"
 # Every bundled pack, as the app itself lists them.
 packs=$(sed -n 's/^pub const BUNDLED_PACKS.*= \[\(.*\)\];/\1/p' crates/core/src/catalogue.rs | tr -d '" ' | tr ',' ' ')

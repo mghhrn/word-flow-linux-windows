@@ -17,10 +17,10 @@ use windows::Win32::UI::Controls::{
     BST_CHECKED, ICC_LISTVIEW_CLASSES, ICC_TAB_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx,
     LIST_VIEW_ITEM_STATE_FLAGS, LVCF_WIDTH, LVCOLUMNW, LVGF_GROUPID, LVGF_HEADER, LVGROUP, LVIF_GROUPID, LVIF_TEXT,
     LVIS_FOCUSED, LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS, LVM_ENABLEGROUPVIEW, LVM_ENSUREVISIBLE, LVM_GETNEXTITEM,
-    LVM_INSERTCOLUMNW, LVM_INSERTGROUP, LVM_INSERTITEMW, LVM_SETCOLUMNWIDTH, LVM_SETEXTENDEDLISTVIEWSTYLE,
-    LVM_SETITEMSTATE, LVM_SETITEMTEXTW, LVNI_SELECTED, LVS_EX_DOUBLEBUFFER, LVS_EX_FULLROWSELECT, LVS_EX_LABELTIP,
-    LVS_NOCOLUMNHEADER, LVS_REPORT, LVS_SHOWSELALWAYS, LVS_SINGLESEL, NMHDR, TCIF_TEXT, TCITEMW, TCM_GETCURSEL,
-    TCM_INSERTITEMW, TCM_SETCURSEL,
+    LVM_GETTOOLTIPS, LVM_INSERTCOLUMNW, LVM_INSERTGROUP, LVM_INSERTITEMW, LVM_SETCOLUMNWIDTH,
+    LVM_SETEXTENDEDLISTVIEWSTYLE, LVM_SETITEMSTATE, LVM_SETITEMTEXTW, LVNI_SELECTED, LVS_EX_DOUBLEBUFFER,
+    LVS_EX_FULLROWSELECT, LVS_EX_LABELTIP, LVS_NOCOLUMNHEADER, LVS_REPORT, LVS_SHOWSELALWAYS, LVS_SINGLESEL, NMHDR,
+    TCIF_TEXT, TCITEMW, TCM_GETCURSEL, TCM_INSERTITEMW, TCM_SETCURSEL, TTM_POP,
 };
 use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow, SystemParametersInfoForDpi};
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetFocus, IsWindowEnabled, SetFocus};
@@ -30,12 +30,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
     ES_MULTILINE, ES_READONLY, GA_ROOT, GetAncestor, GetClientRect, GetCursorPos, GetDlgCtrlID, GetNextDlgTabItem,
     GetWindowTextLengthW, GetWindowTextW, HICON, HMENU, ICON_BIG, ICON_SMALL, IMAGE_ICON, IsChild, IsDialogMessageW,
     IsIconic, IsWindowVisible, LR_SHARED, LoadImageW, MB_DEFBUTTON2, MB_ICONQUESTION, MB_OKCANCEL, MSG, MessageBoxW,
-    NONCLIENTMETRICSW, OBJID_CLIENT, PostMessageW, SPI_GETNONCLIENTMETRICS, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWNA,
-    SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetForegroundWindow, SetWindowPos, SetWindowTextW,
-    ShowWindow, WA_INACTIVE, WINDOW_EX_STYLE, WINDOW_STYLE, WM_ACTIVATE, WM_CLOSE, WM_COMMAND, WM_CTLCOLORBTN,
-    WM_CTLCOLORSTATIC, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_NOTIFY, WM_SETFOCUS, WM_SETFONT, WM_SETICON,
-    WM_SETREDRAW, WM_SYSCOLORCHANGE, WM_TIMER, WS_CAPTION, WS_CHILD, WS_EX_CLIENTEDGE, WS_MINIMIZEBOX, WS_SYSMENU,
-    WS_TABSTOP, WS_VSCROLL,
+    NONCLIENTMETRICSW, OBJID_CLIENT, PostMessageW, SB_TOP, SPI_GETNONCLIENTMETRICS, SW_HIDE, SW_RESTORE, SW_SHOW,
+    SW_SHOWNA, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetForegroundWindow, SetWindowPos,
+    SetWindowTextW, ShowWindow, WA_INACTIVE, WINDOW_EX_STYLE, WINDOW_STYLE, WM_ACTIVATE, WM_CLOSE, WM_COMMAND,
+    WM_CTLCOLORBTN, WM_CTLCOLORSTATIC, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_NOTIFY, WM_SETFOCUS, WM_SETFONT,
+    WM_SETICON, WM_SETREDRAW, WM_SYSCOLORCHANGE, WM_TIMER, WM_VSCROLL, WS_CAPTION, WS_CHILD, WS_EX_CLIENTEDGE,
+    WS_MINIMIZEBOX, WS_SYSMENU, WS_TABSTOP, WS_VSCROLL,
 };
 use windows::core::{PCWSTR, PWSTR, Result};
 
@@ -385,6 +385,11 @@ impl Form {
         for (window, is_visible) in windows {
             set_visible(window, is_visible);
         }
+        // The hint of a list would stay on the screen until the mouse moves.
+        for list in self.items.borrow().iter().filter(|item| item.kind == Kind::List) {
+            let hint = send(list.window, LVM_GETTOOLTIPS, 0, 0);
+            send(HWND(hint as *mut _), TTM_POP, 0, 0);
+        }
     }
 
     pub fn page(&self) -> usize {
@@ -570,7 +575,7 @@ impl Form {
         if !groups.is_empty() {
             send(window, LVM_ENABLEGROUPVIEW, 1, 0);
         }
-        Table { window, lines: RefCell::default(), is_filling: Cell::default() }
+        Table { window, has_groups: !groups.is_empty(), lines: RefCell::default(), is_filling: Cell::default() }
     }
 }
 
@@ -618,6 +623,7 @@ pub struct Line {
 
 pub struct Table {
     window: HWND,
+    has_groups: bool,
     lines: RefCell<Vec<Line>>,
     is_filling: Cell<bool>,
 }
@@ -659,7 +665,8 @@ impl Table {
         for (row, line) in lines.iter().enumerate() {
             let mut first = wide(line.cells.first().map_or("", String::as_str));
             let item = LVITEMW {
-                mask: LVIF_TEXT | LVIF_GROUPID,
+                // A list without groups does not show an item that says it is in one.
+                mask: if self.has_groups { LVIF_TEXT | LVIF_GROUPID } else { LVIF_TEXT },
                 iItem: row as i32,
                 pszText: PWSTR(first.as_mut_ptr()),
                 iGroupId: line.group,
@@ -691,6 +698,10 @@ impl Table {
         let item = LVITEMW { state, stateMask: state, ..Default::default() };
         send(self.window, LVM_SETITEMSTATE, row, &raw const item as isize);
         send(self.window, LVM_ENSUREVISIBLE, row, 0);
+        if row == 0 {
+            // Up to the heading of the first group.
+            send(self.window, WM_VSCROLL, SB_TOP.0 as usize, 0);
+        }
     }
 
     pub fn select(&self, key: &str) {

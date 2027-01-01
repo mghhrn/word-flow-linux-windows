@@ -12,7 +12,7 @@ not apply, for example because you do not have the app, skip it.
 2. Windows may show a blue window: **"Windows protected your PC"**. It does this for every new app whose maker has not
    paid for a certificate. Click **More info**, then **Run anyway**. If you do not want to, stop here and tell me.
    - ☐ I saw the blue window. (If not, leave this empty.)
-3. Click **Next**, wait, and click **Finish**.
+3. Click **Install**, wait, and click **Finish**.
    - ☐ It ends without an error and never asks for an administrator password.
    - ☐ A window opens: "Hold Right Ctrl, speak, then release."
    - ☐ It shows the name of your microphone, with a tick. If it says that Windows blocks the microphone, click

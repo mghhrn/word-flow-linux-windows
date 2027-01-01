@@ -31,6 +31,7 @@ VIAddVersionKey "LegalCopyright" "Copyright 2026 Mahdi Ghaharian. Apache License
 
 !define MUI_ICON "${STAGE}\word-flow.ico"
 !define MUI_UNICON "${STAGE}\word-flow.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${STAGE}\welcome.bmp"
 !define MUI_WELCOMEPAGE_TITLE "Word Flow ${VERSION}"
 !define MUI_WELCOMEPAGE_TEXT "Hold a key, speak, and the text appears where your cursor is.$\r$\n$\r$\nYour voice and text never leave this computer.$\r$\n$\r$\nWord Flow is installed for you only and needs no administrator rights."
 !insertmacro MUI_PAGE_WELCOME
