@@ -10,6 +10,7 @@ $exe = "$env:LOCALAPPDATA\Programs\Word Flow\word-flow.exe"
 $settingsFile = "$env:APPDATA\Word Flow\settings.json"
 . $PSScriptRoot\try-helpers.ps1
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$began = Get-Date
 
 # Holds the key while a recording plays.
 function Dictate([string]$recording, [string]$picture) {
@@ -46,12 +47,19 @@ function FocusedText {
 $install = Start-Process $Installer '/S' -Wait -PassThru
 Check 'installed' ($install.ExitCode -eq 0)
 New-Item -ItemType Directory -Force (Split-Path $settingsFile) | Out-Null
-[IO.File]::WriteAllText($settingsFile, '{"hasFinishedSetup": true, "usedLanguages": ["en", "fa"]}')
-Start-Process $exe '--background'
-Start-Sleep 4
-
 $english = 'ask not what your country can do for you'
 Set-Clipboard 'copied before'
+
+# The first thing a person does: the field in setup, which belongs to Word Flow itself.
+Start-Process $exe
+if (HasFocus '^Word Flow$') {
+    Start-Sleep 3
+    Dictate testdata/jfk.wav
+    Check 'English in the field of setup' (WaitFor { (Words (FocusedText)) -match $english })
+    Picture '19-setup'
+    Tap 0x12, 0x73
+    Check 'setup closes, and Word Flow stays' ((WaitFor { [Native]::Title() -ne 'Word Flow' } 5) -and (Running).Count -eq 1)
+} else { Check 'setup opens' $false }
 
 # Notepad: English twice, then Persian.
 Start-Process notepad
@@ -78,6 +86,19 @@ if (HasFocus 'Notepad') {
 } else { Check 'Notepad opens' $false }
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
 
+# A terminal. Nothing may run by itself, so the text stays on the line.
+Start-Process cmd '/k title try terminal'
+if (HasFocus 'try terminal') {
+    Start-Sleep 3
+    Dictate testdata/jfk.wav
+    Check 'English in a terminal' (WaitFor { (Words (FocusedText)) -match 'ask not what your' })
+    Check 'the terminal ran nothing' (-not ((FocusedText) -match 'not recognized'))
+    Picture '23-terminal'
+    1..130 | ForEach-Object { Tap 0x08 }
+    Get-Process cmd -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -gt $began } | Stop-Process -Force
+    Start-Sleep 2
+} else { Check 'a terminal opens' $false; Picture '23-terminal' }
+
 # Browsers. The page shows in its title what its field holds, and what was typed into the password field.
 $page = "$env:TEMP\try.html"
 Set-Content $page -Encoding UTF8 @'
@@ -95,6 +116,13 @@ $browsers = @(
     @('Firefox', "$env:ProgramFiles\Mozilla Firefox\firefox.exe", @('-profile', "$env:TEMP\try-firefox", '-no-remote'))
 )
 New-Item -ItemType Directory -Force "$env:TEMP\try-firefox" | Out-Null
+# Without the welcome page, which covers everything in a new profile.
+Set-Content "$env:TEMP\try-firefox\user.js" @'
+user_pref("browser.preonboarding.enabled", false);
+user_pref("termsofuse.bypassNotification", true);
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("browser.aboutwelcome.enabled", false);
+'@
 foreach ($browser in $browsers) {
     $name, $program, $arguments = $browser
     if (-not (Test-Path $program)) { Write-Host "no $name here"; continue }
