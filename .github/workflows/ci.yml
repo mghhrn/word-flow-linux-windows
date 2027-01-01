@@ -20,7 +20,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl git file dpkg-dev build-essential pkg-config \
             rustc cargo rust-clippy rustfmt clang libclang-dev libgtk-4-dev libadwaita-1-dev libpipewire-0.3-dev \
-            desktop-file-utils nodejs
+            libsystemd-dev desktop-file-utils nodejs
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with:
@@ -70,6 +70,7 @@ jobs:
           key: engine-${{ runner.os }}-${{ hashFiles('scripts/fetch-engine.sh') }}
       - name: Engine and models
         run: sh scripts/fetch-engine.sh
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libsystemd-dev
       - name: The whole service with a virtual keyboard
         run: |
           cargo test --locked -p wordflow-keywatch --no-run
@@ -162,6 +163,13 @@ jobs:
         if: always()
         shell: pwsh
         run: packaging\windows\try.ps1 -Installer (Get-Item windows-installer\*.exe).FullName -Out pictures -Dev tests-for-windows\dev.exe
+      # A virtual sound cable: what a program plays is what the microphone hears. It has no driver for ARM.
+      - uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
+        if: always() && matrix.machine == 'windows-latest'
+      - name: Dictate into real apps
+        if: always() && matrix.machine == 'windows-latest'
+        shell: pwsh
+        run: packaging\windows\try-dictation.ps1 -Installer (Get-Item windows-installer\*.exe).FullName -Out pictures
       - uses: actions/upload-artifact@v4
         if: always()
         with:

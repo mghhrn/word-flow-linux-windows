@@ -8,46 +8,7 @@ $Out = (Resolve-Path $Out).Path
 $app = "$env:LOCALAPPDATA\Programs\Word Flow"
 $exe = "$app\word-flow.exe"
 $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.mghhrn.wordflow'
-$script:failed = @()
-
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-Add-Type @'
-using System;
-using System.Runtime.InteropServices;
-public static class Native {
-    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-    [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
-    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
-    public static void Down(byte key, bool extended) { keybd_event(key, 0, extended ? 1u : 0u, UIntPtr.Zero); }
-    public static void Up(byte key, bool extended) { keybd_event(key, 0, extended ? 3u : 2u, UIntPtr.Zero); }
-}
-'@
-[Native]::SetProcessDPIAware() | Out-Null
-
-function Check([string]$what, [bool]$ok) {
-    Write-Host ("{0}  {1}" -f $(if ($ok) { 'ok    ' } else { 'FAILED' }), $what)
-    if (-not $ok) { $script:failed += $what }
-}
-function Picture([string]$name) {
-    $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
-    $graphics = [System.Drawing.Graphics]::FromImage($picture)
-    $graphics.CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
-    $picture.Save("$Out\$name.png")
-    $graphics.Dispose(); $picture.Dispose()
-}
-function WaitFor([scriptblock]$condition, [int]$seconds = 20) {
-    $until = (Get-Date).AddSeconds($seconds)
-    while ((Get-Date) -lt $until) { if (& $condition) { return $true }; Start-Sleep -Milliseconds 200 }
-    return $false
-}
-function Running { @(Get-Process word-flow -ErrorAction SilentlyContinue) }
-function Tap([byte[]]$keys) {
-    foreach ($key in $keys) { [Native]::Down($key, $false) }
-    [array]::Reverse($keys)
-    foreach ($key in $keys) { [Native]::Up($key, $false) }
-}
+. $PSScriptRoot\try-helpers.ps1
 
 # What a person sees first.
 $wizard = Start-Process $Installer -PassThru
@@ -141,4 +102,4 @@ Check 'the entry in the list of apps is gone' (-not (Test-Path $entry))
 $reporting = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications' -ErrorAction SilentlyContinue
 Check 'nothing is left in the registry' ($null -eq $reporting.'word-flow.exe')
 
-if ($script:failed) { Write-Host "`nFailed:"; $script:failed | ForEach-Object { Write-Host "  $_" }; exit 1 }
+Finish
