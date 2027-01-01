@@ -3,6 +3,9 @@
 Hold a key, speak, release: the text appears where you are typing. Speech is recognized on your computer. This is the
 sibling of the [Mac app](https://github.com/mghhrn/word-flow).
 
+How the Mac app, where it all began, was made:
+[How I built a free Wispr Flow alternative in two days](https://notesbymahdi.com/blog/building-word-flow/).
+
 **Download**
 
 - **[Windows 11](https://github.com/mghhrn/word-flow-linux-windows/releases/latest)**, Intel or AMD: `Word-Flow-Setup-0.1.0.exe`
