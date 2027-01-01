@@ -1,7 +1,14 @@
 # Word Flow for Linux and Windows
 
 Hold a key, speak, release: the text appears where you are typing. Speech is recognized on your computer. This is the
-sibling of the Mac app.
+sibling of the [Mac app](https://github.com/mghhrn/word-flow).
+
+**Download**
+
+- **[Windows 11](https://github.com/mghhrn/word-flow-linux-windows/releases/latest)**, Intel or AMD: `Word-Flow-Setup-0.1.0.exe`
+- **[Mac](https://github.com/mghhrn/word-flow/releases/latest)**, Apple Silicon, macOS 26 or later
+- **[Ubuntu 26.04](https://github.com/mghhrn/word-flow-linux-windows/releases/latest)**, Intel or AMD: `word-flow-linux-test_0.1.0_amd64.deb`, only a test app and not yet tried on a
+  real computer
 
 **State**
 
@@ -33,11 +40,12 @@ against malware that already runs as you.
 
 ## Windows
 
-**Install.** Double-click `Word-Flow-Setup-0.1.0.exe`. It installs for you only, in `%LOCALAPPDATA%\Programs\Word Flow`,
+**Install.** Download `Word-Flow-Setup-0.1.0.exe` from the [latest release](https://github.com/mghhrn/word-flow-linux-windows/releases/latest) and
+double-click it. It installs for you only, in `%LOCALAPPDATA%\Programs\Word Flow`,
 and needs no administrator rights.
 
 Windows will probably say **"Windows protected your PC"**. It says so about every new program without a paid certificate,
-and this one has none yet. If you got the file from someone you trust, click **More info**, then **Run anyway**. To be
+and this one has none yet. If you got the file from the release page, click **More info**, then **Run anyway**. To be
 sure that the file is the right one, compare its SHA-256: `certutil -hashfile Word-Flow-Setup-0.1.0.exe SHA256`.
 
 **Use.** Click where you want to type, hold **right Ctrl**, speak, release. Ctrl+Alt+L switches between your languages.
