@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
 exclude = ["vendor"]
-members = ["crates/core", "crates/engine", "crates/packs", "crates/linux-keywatch", "crates/linux-app", "crates/dev"]
-# What builds on every system. The Linux crates are named explicitly where they can be built.
+members = ["crates/core", "crates/engine", "crates/packs", "crates/linux-keywatch", "crates/linux-app", "crates/windows-app", "crates/dev"]
+# What builds on every system. The crates of one system are named explicitly where they can be built.
 default-members = ["crates/core", "crates/engine", "crates/packs", "crates/dev"]
 
 [workspace.package]
