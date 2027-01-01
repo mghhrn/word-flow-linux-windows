@@ -34,6 +34,8 @@ pub enum Notice {
     Secure,
     NoMicrophone,
     MicrophoneFailed,
+    /// The system's privacy settings keep apps from using microphones.
+    MicrophoneBlocked,
     NothingHeard,
     Failed,
     NotInserted,
@@ -49,6 +51,7 @@ impl Notice {
             Notice::Secure => "Can't dictate in a secure field".into(),
             Notice::NoMicrophone => "No microphone found".into(),
             Notice::MicrophoneFailed => "The microphone didn't start. Try again".into(),
+            Notice::MicrophoneBlocked => "Allow the microphone from the Word Flow menu".into(),
             Notice::NothingHeard => "Nothing heard".into(),
             Notice::Failed => "That didn't work. Try again".into(),
             Notice::NotInserted => "Not inserted. Copy it from the Word Flow menu".into(),
@@ -56,6 +59,22 @@ impl Notice {
             Notice::LanguageDamaged(name) => format!("{name} is damaged. Switched to English"),
             Notice::LanguageMissing(name) => format!("{name} is missing. Switched to English"),
             Notice::LanguageRemoved(name) => format!("{name} was removed. Switched to English"),
+        }
+    }
+
+    /// For the self-test report.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Notice::Secure => "secure field",
+            Notice::NoMicrophone => "no microphone",
+            Notice::MicrophoneFailed => "microphone did not start",
+            Notice::MicrophoneBlocked => "microphone not allowed",
+            Notice::NothingHeard => "nothing heard",
+            Notice::Failed => "recognition failed",
+            Notice::NotInserted => "not inserted",
+            Notice::AppDamaged | Notice::LanguageDamaged(_) => "damaged",
+            Notice::LanguageMissing(_) => "language missing",
+            Notice::LanguageRemoved(_) => "language removed",
         }
     }
 }

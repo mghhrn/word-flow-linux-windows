@@ -1,5 +1,6 @@
 //! Decides what a hold of the dictation key means. Pure: it is told the time and what happened.
 
+use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -81,6 +82,36 @@ impl HoldKeyMachine {
         };
         self.state = state;
         action
+    }
+}
+
+/// Whether the hold key is down, and whether the user typed since the last insertion. Shared between threads.
+#[derive(Default)]
+pub struct Hands {
+    state: Mutex<(bool, bool)>,
+    changed: Condvar,
+}
+
+impl Hands {
+    pub fn set_held(&self, held: bool) {
+        self.state.lock().unwrap().0 = held;
+        self.changed.notify_all();
+    }
+
+    pub fn wait_until_released(&self) {
+        drop(self.changed.wait_while(self.state.lock().unwrap(), |(held, _)| *held).unwrap());
+    }
+
+    pub fn is_held(&self) -> bool {
+        self.state.lock().unwrap().0
+    }
+
+    pub fn has_typed(&self) -> bool {
+        self.state.lock().unwrap().1
+    }
+
+    pub fn set_typed(&self, typed: bool) {
+        self.state.lock().unwrap().1 = typed;
     }
 }
 

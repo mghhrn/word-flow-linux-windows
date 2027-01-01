@@ -1,7 +1,7 @@
 //! The window of the test app.
 
 use crate::probe::{Attempt, Probe};
-use crate::report::{self, ExtensionState, key_name, method_name, result_name};
+use crate::report::{self, ExtensionState, key_name, method_name};
 use crate::shell::{self, Shell};
 use crate::{APP_ID, report as reports};
 use adw::prelude::*;
@@ -10,6 +10,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 use wordflow_core::insertion::InsertionResult;
+use wordflow_core::report::result_name;
 use wordflow_keywatch::keys::OFFERED;
 
 thread_local! {

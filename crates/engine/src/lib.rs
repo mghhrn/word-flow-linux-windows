@@ -2,6 +2,8 @@
 //! and the two are combined word by word. See `splitter` and `joiner` in the core for why.
 #![forbid(unsafe_code)]
 
+pub mod speed;
+
 use std::num::NonZero;
 use std::path::PathBuf;
 use std::thread;

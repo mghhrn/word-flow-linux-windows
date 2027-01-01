@@ -2,7 +2,8 @@
 
 use crate::splitter::SAMPLE_RATE;
 use std::f64::consts::PI;
-use std::time::Duration;
+use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
 /// Records into memory. The device runs only between `start` and `stop`.
 pub trait AudioRecording: Send + Sync {
@@ -152,6 +153,84 @@ impl Resampler {
     }
 }
 
+/// What arrives from the microphone during one recording. In memory only.
+pub struct Capture {
+    begin: Instant,
+    incoming: Mutex<Incoming>,
+    /// What was already turned into 16 kHz.
+    done: Mutex<Done>,
+}
+
+#[derive(Default)]
+struct Incoming {
+    /// Mono at the rate of the microphone. The rate can change when another microphone takes over.
+    pieces: Vec<(u32, Vec<f32>)>,
+    hearing: Hearing,
+    level: f32,
+}
+
+#[derive(Default)]
+struct Done {
+    resampler: Option<(u32, Resampler)>,
+    samples: Vec<f32>,
+}
+
+impl Default for Capture {
+    fn default() -> Self {
+        Capture { begin: Instant::now(), incoming: Mutex::default(), done: Mutex::default() }
+    }
+}
+
+impl Capture {
+    /// Called for every few milliseconds of sound. Only copies.
+    pub fn arrived(&self, interleaved: &[f32], channels: usize, rate: u32) {
+        let mut incoming = self.incoming.lock().unwrap();
+        if incoming.pieces.last().is_none_or(|(last, _)| *last != rate) {
+            incoming.pieces.push((rate, Vec::new()));
+        }
+        let rms = mix_down(interleaved, channels, &mut incoming.pieces.last_mut().expect("just added").1);
+        incoming.hearing.arrived(rms, self.begin.elapsed());
+        incoming.level = meter(rms);
+    }
+
+    pub fn so_far(&self) -> Vec<f32> {
+        self.resampled().samples.clone()
+    }
+
+    /// Everything that was heard. Call it once, after the microphone is closed.
+    pub fn finish(&self) -> Vec<f32> {
+        let mut done = self.resampled();
+        let mut samples = std::mem::take(&mut done.samples);
+        if let Some((_, resampler)) = done.resampler.take() {
+            resampler.finish(&mut samples);
+        }
+        samples
+    }
+
+    pub fn level(&self) -> f32 {
+        self.incoming.lock().unwrap().level
+    }
+
+    pub fn is_hearing(&self) -> bool {
+        self.incoming.lock().unwrap().hearing.is_hearing(self.begin.elapsed())
+    }
+
+    fn resampled(&self) -> MutexGuard<'_, Done> {
+        let mut done = self.done.lock().unwrap();
+        let pieces = std::mem::take(&mut self.incoming.lock().unwrap().pieces);
+        let Done { resampler, samples } = &mut *done;
+        for (rate, piece) in pieces {
+            if resampler.as_ref().is_none_or(|(before, _)| *before != rate)
+                && let Some((_, old)) = resampler.replace((rate, Resampler::new(rate)))
+            {
+                old.finish(samples);
+            }
+            resampler.as_mut().expect("just set").1.push(&piece, samples);
+        }
+        done
+    }
+}
+
 fn gcd(a: usize, b: usize) -> usize {
     if b == 0 { a } else { gcd(b, a % b) }
 }
@@ -245,5 +324,16 @@ mod tests {
         mono.clear();
         mix_down(&[0.5, 0.25], 1, &mut mono);
         assert_eq!(mono, [0.5, 0.25]);
+    }
+    #[test]
+    fn a_change_of_rate_loses_nothing() {
+        let capture = Capture::default();
+        assert!(!capture.is_hearing());
+        capture.arrived(&vec![0.1; 9_600], 2, 48_000); // 0.1 s, stereo
+        assert!(capture.so_far().len() > 1_000);
+        capture.arrived(&vec![0.1; 4_410], 1, 44_100); // 0.1 s, mono
+        assert!(capture.is_hearing() && capture.level() > 0.0);
+        let samples = capture.finish();
+        assert!((3_195..=3_205).contains(&samples.len()), "{}", samples.len());
     }
 }

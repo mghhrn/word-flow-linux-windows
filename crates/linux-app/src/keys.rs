@@ -3,10 +3,10 @@
 use std::io::{self, ErrorKind, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicU16, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
-use wordflow_core::hold_key::{Action, CHECK_EVERY, Event, HoldKeyMachine};
+use wordflow_core::hold_key::{Action, CHECK_EVERY, Event, Hands, HoldKeyMachine};
 use wordflow_keywatch::SOCKET;
 use wordflow_keywatch::watch::{Ask, Say};
 
@@ -23,36 +23,6 @@ pub enum News {
     Recorded(Option<u16>),
     /// The regular check found the key up although no release had arrived.
     MissedRelease,
-}
-
-/// Whether the hold key is down, and whether the user typed since the last insertion.
-#[derive(Default)]
-pub struct Hands {
-    state: Mutex<(bool, bool)>,
-    changed: Condvar,
-}
-
-impl Hands {
-    fn set_held(&self, held: bool) {
-        self.state.lock().unwrap().0 = held;
-        self.changed.notify_all();
-    }
-
-    pub fn wait_until_released(&self) {
-        drop(self.changed.wait_while(self.state.lock().unwrap(), |(held, _)| *held).unwrap());
-    }
-
-    pub fn is_held(&self) -> bool {
-        self.state.lock().unwrap().0
-    }
-
-    pub fn has_typed(&self) -> bool {
-        self.state.lock().unwrap().1
-    }
-
-    fn set_typed(&self, typed: bool) {
-        self.state.lock().unwrap().1 = typed;
-    }
 }
 
 #[derive(Clone)]

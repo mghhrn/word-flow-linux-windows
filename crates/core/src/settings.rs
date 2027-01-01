@@ -2,7 +2,7 @@
 
 use crate::audio::Microphone;
 use crate::catalogue::{FALLBACK_LANGUAGE, PREINSTALLED_LANGUAGES};
-use crate::insertion::InsertionMethod;
+use crate::insertion::{InsertionMethod, single_line};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,6 +20,33 @@ pub enum HoldKey {
     Copilot,
     /// The system's own code for a key the user chose by pressing it.
     Other(u16),
+}
+
+impl HoldKey {
+    /// What Settings offers, besides "Other…".
+    pub const OFFERED: [HoldKey; 7] = [
+        HoldKey::RightCtrl,
+        HoldKey::RightAlt,
+        HoldKey::Menu,
+        HoldKey::Pause,
+        HoldKey::ScrollLock,
+        HoldKey::F13,
+        HoldKey::Copilot,
+    ];
+
+    /// `None` for a key the user recorded: only the system knows what it is called.
+    pub fn name(self) -> Option<&'static str> {
+        Some(match self {
+            HoldKey::RightCtrl => "Right Ctrl",
+            HoldKey::RightAlt => "Right Alt",
+            HoldKey::Menu => "Menu",
+            HoldKey::Pause => "Pause",
+            HoldKey::ScrollLock => "Scroll Lock",
+            HoldKey::F13 => "F13",
+            HoldKey::Copilot => "Copilot",
+            HoldKey::Other(_) => return None,
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -71,6 +98,23 @@ impl Settings {
     pub fn method(&self, app: Option<&str>) -> InsertionMethod {
         app.and_then(|app| self.app_methods.get(app)).copied().unwrap_or_default()
     }
+
+    /// Newest first. Replaces the same word in another case. Returns false for an empty one.
+    pub fn add_word(&mut self, word: &str) -> bool {
+        // One line, because the engine gets all words in one string.
+        let word = single_line(word).split_whitespace().collect::<Vec<_>>().join(" ");
+        if word.is_empty() {
+            return false;
+        }
+        let same = word.to_lowercase();
+        self.words.retain(|old| old.to_lowercase() != same);
+        self.words.insert(0, word);
+        true
+    }
+
+    pub fn remove_word(&mut self, word: &str) {
+        self.words.retain(|old| old != word);
+    }
 }
 
 #[cfg(test)]
@@ -96,6 +140,18 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(Settings::from_json(&changed.to_json()), Some(changed));
+    }
+
+    #[test]
+    fn words_are_newest_first_without_duplicates() {
+        let mut settings = Settings::default();
+        for word in ["Kubernetes", "Zürich", " kubernetes ", "", "  \n", "two\nwords"] {
+            settings.add_word(word);
+        }
+        assert_eq!(settings.words, ["two words", "kubernetes", "Zürich"]);
+        settings.add_word("ZÜRICH");
+        settings.remove_word("two words");
+        assert_eq!(settings.words, ["ZÜRICH", "kubernetes"]);
     }
 
     #[test]

@@ -2,6 +2,8 @@
 
 use crate::joiner;
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
+use unicode_segmentation::UnicodeSegmentation;
 
 /// How text reaches an app. Each system offers some of these.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -56,9 +58,63 @@ pub fn single_line(text: &str) -> String {
     text.split(is_separator).filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
+/// How long dictated text stays on the clipboard, counted from the paste shortcut. `since_read` is the time since an app
+/// last read it. Something else may look at the clipboard first, so the app in front always gets a moment.
+pub fn is_loan_over(waited: Duration, since_read: Option<Duration>) -> bool {
+    const LEAST: Duration = Duration::from_millis(400);
+    const QUIET: Duration = Duration::from_millis(150);
+    waited >= LONGEST_LOAN || (waited >= LEAST && since_read.is_some_and(|time| time >= QUIET))
+}
+
+pub const LONGEST_LOAN: Duration = Duration::from_millis(1500);
+/// More than this is not copied back and forth when the clipboard is borrowed.
+pub const LARGEST_CLIPBOARD: usize = 64 << 20;
+
+/// Pieces of at most `limit` UTF-16 units for typing. Never cuts through a character, even one made of several parts,
+/// unless it is longer than the limit by itself.
+pub fn chunks(text: &str, limit: usize) -> Vec<&str> {
+    let units = |text: &str| text.encode_utf16().count();
+    let mut chunks = Vec::new();
+    let (mut start, mut size) = (0, 0);
+    for (at, character) in text.grapheme_indices(true) {
+        let more = units(character);
+        if size > 0 && size + more > limit {
+            chunks.push(&text[start..at]);
+            (start, size) = (at, 0);
+        }
+        size += more;
+    }
+    if size > 0 {
+        chunks.push(&text[start..]);
+    }
+    chunks
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_clipboard_comes_back_after_it_was_read() {
+        let ms = Duration::from_millis;
+        assert!(!is_loan_over(ms(399), Some(ms(390))));
+        assert!(is_loan_over(ms(400), Some(ms(150))));
+        assert!(!is_loan_over(ms(900), Some(ms(149))));
+        assert!(!is_loan_over(ms(1499), None));
+        assert!(is_loan_over(ms(1500), None));
+        assert!(is_loan_over(ms(1500), Some(ms(1))));
+    }
+
+    #[test]
+    fn typing_never_cuts_through_a_character() {
+        assert_eq!(chunks("abcdef", 4), ["abcd", "ef"]);
+        // A family of four and a flag: several code points each.
+        let family = "👨‍👩‍👧‍👦";
+        assert_eq!(chunks(&format!("ab{family}🇮🇷"), 12), ["ab", family, "🇮🇷"]);
+        assert!(chunks("", 20).is_empty());
+        let text = "سلام دنیا، می\u{200c}خواهم 😀 تایپ کنم";
+        assert_eq!(chunks(text, 5).concat(), text);
+    }
 
     #[test]
     fn space_before_continued_text() {

@@ -15,8 +15,8 @@ use std::rc::Rc;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
-use wordflow_core::audio::{AudioRecording, Hearing, Microphone, RecorderError, Resampler, meter, mix_down};
+use std::time::Duration;
+use wordflow_core::audio::{AudioRecording, Capture, Microphone, RecorderError};
 
 /// A microphone as PipeWire describes it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -67,60 +67,6 @@ impl Source {
 enum Command {
     Start { target: Option<String>, capture: Arc<Capture>, opened: mpsc::Sender<bool> },
     Stop(mpsc::Sender<()>),
-}
-
-/// What arrives from the microphone during one recording.
-struct Capture {
-    begin: Instant,
-    incoming: Mutex<Incoming>,
-    /// What was already turned into 16 kHz.
-    done: Mutex<Done>,
-}
-
-#[derive(Default)]
-struct Incoming {
-    /// Mono at the rate of the microphone. The rate can change when another microphone takes over.
-    pieces: Vec<(u32, Vec<f32>)>,
-    hearing: Hearing,
-    level: f32,
-}
-
-#[derive(Default)]
-struct Done {
-    resampler: Option<(u32, Resampler)>,
-    samples: Vec<f32>,
-}
-
-impl Capture {
-    fn new() -> Capture {
-        Capture { begin: Instant::now(), incoming: Mutex::default(), done: Mutex::default() }
-    }
-
-    /// Called for every few milliseconds of sound. Only copies.
-    fn arrived(&self, interleaved: &[f32], channels: usize, rate: u32) {
-        let mut incoming = self.incoming.lock().unwrap();
-        if incoming.pieces.last().is_none_or(|(last, _)| *last != rate) {
-            incoming.pieces.push((rate, Vec::new()));
-        }
-        let rms = mix_down(interleaved, channels, &mut incoming.pieces.last_mut().expect("just added").1);
-        incoming.hearing.arrived(rms, self.begin.elapsed());
-        incoming.level = meter(rms);
-    }
-
-    fn resampled(&self) -> std::sync::MutexGuard<'_, Done> {
-        let mut done = self.done.lock().unwrap();
-        let pieces = std::mem::take(&mut self.incoming.lock().unwrap().pieces);
-        let Done { resampler, samples } = &mut *done;
-        for (rate, piece) in pieces {
-            if resampler.as_ref().is_none_or(|(before, _)| *before != rate)
-                && let Some((_, old)) = resampler.replace((rate, Resampler::new(rate)))
-            {
-                old.finish(samples);
-            }
-            resampler.as_mut().expect("just set").1.push(&piece, samples);
-        }
-        done
-    }
 }
 
 #[derive(Default)]
@@ -260,7 +206,7 @@ impl AudioRecording for PipeWireRecorder {
         }
         let target = self.choose(microphone).map(|source| source.name);
         *self.used.lock().unwrap() = Some(target.clone().unwrap_or_else(|| self.default_source()));
-        let capture = Arc::new(Capture::new());
+        let capture = Arc::new(Capture::default());
         let (opened, is_open) = mpsc::channel();
         *self.capture.lock().unwrap() = Some(capture.clone());
         let sent = commands.send(Command::Start { target, capture, opened }).is_ok();
@@ -273,17 +219,11 @@ impl AudioRecording for PipeWireRecorder {
 
     fn so_far(&self) -> Vec<f32> {
         let capture = self.capture.lock().unwrap().clone();
-        capture.map(|capture| capture.resampled().samples.clone()).unwrap_or_default()
+        capture.map(|capture| capture.so_far()).unwrap_or_default()
     }
 
     fn stop(&self) -> Vec<f32> {
-        let Some(capture) = self.close() else { return Vec::new() };
-        let mut done = capture.resampled();
-        let mut samples = std::mem::take(&mut done.samples);
-        if let Some((_, resampler)) = done.resampler.take() {
-            resampler.finish(&mut samples);
-        }
-        samples
+        self.close().map(|capture| capture.finish()).unwrap_or_default()
     }
 
     fn cancel(&self) {
@@ -292,12 +232,12 @@ impl AudioRecording for PipeWireRecorder {
 
     fn level(&self) -> f32 {
         let capture = self.capture.lock().unwrap().clone();
-        capture.map_or(0.0, |capture| capture.incoming.lock().unwrap().level)
+        capture.map_or(0.0, |capture| capture.level())
     }
 
     fn is_hearing(&self) -> bool {
         let capture = self.capture.lock().unwrap().clone();
-        capture.is_some_and(|capture| capture.incoming.lock().unwrap().hearing.is_hearing(capture.begin.elapsed()))
+        capture.is_some_and(|capture| capture.is_hearing())
     }
 }
 
@@ -563,18 +503,5 @@ mod tests {
         ];
         assert!(yes.iter().all(Source::is_built_in));
         assert!(!no.iter().any(Source::is_built_in));
-    }
-
-    #[test]
-    fn a_change_of_rate_loses_nothing() {
-        let capture = Capture::new();
-        capture.arrived(&vec![0.1; 9_600], 2, 48_000); // 0.1 s, stereo
-        assert!(capture.resampled().samples.len() > 1_000);
-        capture.arrived(&vec![0.1; 4_410], 1, 44_100); // 0.1 s, mono
-        let mut done = capture.resampled();
-        let Done { resampler, samples } = &mut *done;
-        resampler.take().unwrap().1.finish(samples);
-        assert!((3_195..=3_205).contains(&samples.len()), "{}", samples.len());
-        assert!(capture.incoming.lock().unwrap().hearing.is_hearing(Duration::ZERO));
     }
 }

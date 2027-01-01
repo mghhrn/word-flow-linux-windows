@@ -14,7 +14,8 @@ use std::fs;
 use std::process::Command;
 use std::time::Duration;
 use wordflow_core::dictation::Timing;
-use wordflow_core::insertion::{InsertionMethod, InsertionResult};
+use wordflow_core::insertion::InsertionMethod;
+use wordflow_core::report::{remove_names, result_name, seconds};
 use wordflow_keywatch::keys;
 
 pub fn write(probe: Option<&Probe>, shell: &Shell) -> String {
@@ -171,10 +172,6 @@ pub fn key_name(code: u16) -> String {
     named.map_or_else(|| format!("key {code}"), |(_, name)| name.to_string())
 }
 
-fn seconds(time: Duration) -> String {
-    format!("{:.2} s", time.as_secs_f64())
-}
-
 fn holds(text: &mut String, log: &Log) {
     line!(text, "\nHOLDING THE KEY");
     let mut by_key = BTreeMap::<u16, Vec<Duration>>::new();
@@ -212,15 +209,6 @@ pub fn method_name(method: Option<InsertionMethod>) -> &'static str {
         Some(InsertionMethod::Paste) => "paste",
         Some(InsertionMethod::PasteInTerminal) => "paste in terminal",
         _ => "none",
-    }
-}
-
-pub fn result_name(result: InsertionResult) -> &'static str {
-    match result {
-        InsertionResult::Inserted => "confirmed",
-        InsertionResult::Unconfirmed => "sent, no receipt",
-        InsertionResult::Secure => "refused, secure field",
-        InsertionResult::Ignored => "not taken",
     }
 }
 
@@ -339,25 +327,7 @@ fn without_names(text: &str) -> String {
     let person = glib::real_name().to_string_lossy().into_owned();
     let mut names: Vec<String> = person.split_whitespace().map(String::from).collect();
     names.extend([user, glib::host_name().to_string()]);
-    remove_names(text, &names)
-}
-
-fn remove_names(text: &str, names: &[String]) -> String {
-    let mut text = text.to_string();
-    for name in names.iter().filter(|name| name.chars().count() > 2 && *name != "Unknown" && !APP_ID.contains(*name)) {
-        let (lower, name) = (text.to_lowercase(), name.to_lowercase());
-        if lower.len() != text.len() {
-            text = text.replace(&name, "…"); // rare letters change their length in lower case
-            continue;
-        }
-        let places: Vec<usize> = lower.match_indices(&name).map(|(at, _)| at).collect();
-        for at in places.into_iter().rev() {
-            if text.is_char_boundary(at) && text.is_char_boundary(at + name.len()) {
-                text.replace_range(at..at + name.len(), "…");
-            }
-        }
-    }
-    text
+    remove_names(text, &names, APP_ID)
 }
 
 #[cfg(test)]
@@ -371,11 +341,5 @@ mod tests {
         assert!(key_bits("10000000000 0 0 2").contains(&1));
         assert!(!bits.is_empty());
         assert_eq!(key_bits("200000000 40000000"), [30, 97].into());
-    }
-
-    #[test]
-    fn names_are_removed_whatever_their_case() {
-        let names = ["anna".to_string(), "Smith".into(), "al".into()];
-        assert_eq!(remove_names("Anna's headphones, ANNA SMITH, metal", &names), "…'s headphones, … …, metal");
     }
 }

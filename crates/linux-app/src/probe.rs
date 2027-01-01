@@ -7,18 +7,19 @@ use crate::microphone::PipeWireRecorder;
 use crate::shell::Shell;
 use crate::{DATA, report};
 use std::collections::{BTreeSet, HashMap};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
-use wordflow_core::audio::{AudioRecording, Microphone, Resampler};
+use wordflow_core::audio::{AudioRecording, Microphone};
 use wordflow_core::catalogue::{Catalogue, FALLBACK_LANGUAGE};
 use wordflow_core::dictation::{DictationController, DictationPlan, Notice, Phase, Surroundings, Timing};
 use wordflow_core::hold_key::Action;
 use wordflow_core::insertion::{InsertionMethod, InsertionResult, TextInserter};
 use wordflow_core::speech::{Draft, EngineError, SpeechEngine, SpeechModel};
+use wordflow_engine::speed::{self, Speed};
 use wordflow_engine::{TinyAsrEngine, default_threads};
 use wordflow_keywatch::keys as codes;
 
@@ -31,14 +32,6 @@ pub struct Attempt {
     pub took: Duration,
     /// What the person at the computer saw.
     pub seen: Option<bool>,
-}
-
-#[derive(Clone, Debug)]
-pub struct Speed {
-    pub threads: usize,
-    pub load: Duration,
-    pub median: Duration,
-    pub worst: Duration,
 }
 
 /// Everything noted so far. In memory only.
@@ -239,37 +232,11 @@ fn bundled_model(language: &str) -> SpeechModel {
     }
 }
 
-/// 11 s of speech, three times as 16 kHz mono. Returns the time per recognition.
+/// Recognizes the 11 s of speech that are installed with the app.
 fn measure(threads: usize) -> Result<Speed, String> {
-    let samples = test_recording(&Path::new(DATA).join("test/jfk.wav")).ok_or("The test recording is missing")?;
-    let mut engine = TinyAsrEngine::new(Path::new(DATA).join("models/silero_vad.onnx"), threads);
-    let start = Instant::now();
-    engine.load(&english()).map_err(|error| error.to_string())?;
-    let load = start.elapsed();
-    let mut times = Vec::new();
-    for _ in 0..7 {
-        // A pause between runs, as between real dictations: the cores slow down when idle.
-        thread::sleep(Duration::from_millis(150));
-        let start = Instant::now();
-        engine.transcribe(&samples, "en", &[], &Draft::default()).map_err(|error| error.to_string())?;
-        times.push(start.elapsed());
-    }
-    times.sort();
-    Ok(Speed { threads, load, median: times[times.len() / 2], worst: times[times.len() - 1] })
-}
-
-/// Reads the one WAV file that is installed: 16 bit, mono.
-fn test_recording(file: &PathBuf) -> Option<Vec<f32>> {
-    let bytes = std::fs::read(file).ok()?;
-    let rate = u32::from_le_bytes(bytes.get(24..28)?.try_into().ok()?);
-    let start = bytes.windows(4).position(|four| four == b"data")? + 8;
-    let value = |two: &[u8]| f32::from(i16::from_le_bytes([two[0], two[1]])) / 32_768.0;
-    let samples: Vec<f32> = bytes[start..].chunks_exact(2).map(value).collect();
-    let mut output = Vec::new();
-    let mut resampler = Resampler::new(rate);
-    resampler.push(&samples, &mut output);
-    resampler.finish(&mut output);
-    Some(output)
+    let data = Path::new(DATA);
+    let samples = speed::recording(&data.join("test/jfk.wav")).ok_or("The test recording is missing")?;
+    speed::measure(&english(), &data.join("models/silero_vad.onnx"), &samples, threads)
 }
 
 /// Gives the test sentence something to replace, or really writes what was said.
@@ -387,15 +354,7 @@ impl Surroundings for Desk {
 
     fn notice(&self, notice: Notice) {
         self.probe.shell.show_message(&notice.text());
-        self.probe.log.lock().unwrap().notices.push(match notice {
-            Notice::Secure => "secure field",
-            Notice::NoMicrophone => "no microphone",
-            Notice::MicrophoneFailed => "microphone did not start",
-            Notice::NothingHeard => "nothing heard",
-            Notice::Failed => "recognition failed",
-            Notice::NotInserted => "not inserted",
-            _ => "damaged",
-        });
+        self.probe.log.lock().unwrap().notices.push(notice.kind());
         (self.probe.changed)();
     }
 
