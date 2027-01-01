@@ -94,7 +94,8 @@ impl Pad {
     }
 
     fn wait_for(&self, text: &str) {
-        let until = Instant::now() + Duration::from_secs(3);
+        // Long, because a slow computer takes seconds to draw its first emoji.
+        let until = Instant::now() + Duration::from_secs(15);
         while self.text() != text && Instant::now() < until {
             thread::sleep(Duration::from_millis(20));
         }

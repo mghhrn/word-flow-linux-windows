@@ -69,7 +69,8 @@ dictated text, word hints, window titles, and neither your name nor your compute
   shortcut or turn it off in Settings.
 - **Full-screen games** that take over the screen completely may hide the capsule.
 - **The settings window** is always light, also in dark mode. High contrast is followed.
-- **Windows on ARM** runs it through emulation. That was tried only by the automated tests.
+- **Windows on ARM** runs it through emulation. It works, but recognizes several times
+  more slowly. That was tried only by the automated tests.
 
 ## Languages
 
@@ -107,10 +108,12 @@ The Windows installer is built in Docker, on any system, without Microsoft softw
     docker build -t wordflow-windows packaging/windows
     docker run --rm -v "$PWD":/src -w /src wordflow-windows packaging/windows/build-installer.sh
 
-It ends up in `dist/` with its SHA-256. The same commit gives the same file. On Windows,
+It ends up in `dist/` with its SHA-256. Two builds of one commit can differ, so hand out the file that CI built and
+tested (artifact `windows-installer`). On Windows,
 `cargo test -p wordflow-windows-app --test desktop -- --ignored --test-threads=1` tests the app with real windows, keys
-and the real clipboard: keep your hands off while it runs. CI does that, and also installs, tries and removes the app
-(`packaging/windows/try.ps1`).
+and the real clipboard: keep your hands off while it runs. CI does that. It also installs, tries and removes the app
+(`packaging/windows/try.ps1`), and plays recordings into a virtual microphone to dictate into Notepad, a terminal and
+browsers (`try-dictation.ps1`).
 
 Do not run `cargo fmt --all`: it also rewrites the engine in `vendor/`.
 
