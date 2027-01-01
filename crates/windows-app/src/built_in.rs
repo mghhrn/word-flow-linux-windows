@@ -16,7 +16,7 @@ pub struct Source {
     /// Stays the same when it is plugged in again.
     pub id: String,
     pub name: String,
-    /// "HDAUDIO", "INTELAUDIO", "USB", "BTHHFENUM" and so on.
+    /// "HDAUDIO", "INTELAUDIO", "ACP", "USB", "BTHHFENUM" and so on.
     pub bus: String,
     /// EndpointFormFactor in mmdeviceapi.h.
     pub form_factor: Option<u32>,
@@ -35,7 +35,8 @@ impl Source {
     pub fn is_built_in(&self) -> bool {
         let bus = self.bus.to_uppercase();
         // Bluetooth, USB, network and virtual devices are never part of the computer.
-        let is_internal_bus = ["HDAUDIO", "INTELAUDIO", "PCI", "ACPI", "SOUNDWIRE", "SDCA", "AMDAUDIO", "QCAUDIO"]
+        // "ACP" is AMD's audio coprocessor, and also covers "ACPI".
+        let is_internal_bus = ["HDAUDIO", "INTELAUDIO", "PCI", "ACP", "SOUNDWIRE", "SDCA", "AMDAUDIO", "QCAUDIO"]
             .iter()
             .any(|name| bus.starts_with(name));
         // Recent sound cards number their own buses, such as {6994AD04-…}.
@@ -80,6 +81,7 @@ mod tests {
             source("INTELAUDIO", 4, Unknown, true),
             source("{6994AD04-93EF-11D0-A3CC-00A0C9223196}", 4, Integrated, true),
             source("SOUNDWIRE", 10, Unknown, true),
+            source("ACP", 4, Integrated, true), // an HP Victus 15 with an AMD Ryzen 5 8645HS
         ];
         let no = [
             source("HDAUDIO", 4, Socket, false), // the microphone socket of a desktop computer
