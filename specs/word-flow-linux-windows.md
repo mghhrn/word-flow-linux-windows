@@ -59,7 +59,7 @@ packaging/         deb files, later the Windows installer
 testdata/          only audio that may be public. Never the owner's voice
 ```
 
-**The interfaces are native and separate**, with shared state and wording in `core`. GTK 4 and libadwaita suit Ubuntu best: native look, Wayland, screen reader support, and correct shaping for the native names of 94 languages. They are a poor fit on Windows, where a small window using the built-in WebView2 (through Tauri) is the recommended choice. The overlay is platform code in any case, so only the settings and setup windows are written twice.
+**The interfaces are native and separate**, with shared state and wording in `core`. GTK 4 and libadwaita suit Ubuntu best: native look, Wayland, screen reader support, and correct shaping for the native names of 94 languages. They are a poor fit on Windows, where the windows are made of the controls that Windows itself brings. (WebView2 was the first recommendation. It keeps a profile on disk, makes connections and sends crash reports of its own, and the dictated text in "Try it here" would pass through it. That does not fit section 2.) The overlay is platform code in any case, so only the settings and setup windows are written twice.
 
 Pin the Rust toolchain and commit `Cargo.lock`. Forbid `unsafe` in `core`, `packs` and `linux-keywatch`, except in small commented blocks where a system call requires it.
 
@@ -408,7 +408,7 @@ After setup, the same problems appear as the warning row in the tray menu: "Turn
 
 ## 11. Windows
 
-Build this after the Linux version works on the friend's laptop. It needs no service and no extension.
+It needs no service and no extension. The first plan was to build it after the Linux version works on the friend's laptop. The owner decided on 1 January 2027 to build it first, after Linux milestone 1.
 
 | Part | How |
 |---|---|
@@ -426,7 +426,7 @@ Build this after the Linux version works on the friend's laptop. It needs no ser
 | Sleep and lock | `WM_POWERBROADCAST` and `WTSRegisterSessionNotification` |
 | Start at login | The current user's `Run` key. Respect it if the user disables it in Task Manager |
 | Files | Settings in `%APPDATA%\Word Flow`, languages in `%LOCALAPPDATA%\Word Flow` |
-| Installer | Per user, no administrator rights, WebView2 check, clean removal. Unsigned at first, so explain the SmartScreen warning in the README |
+| Installer | Per user, no administrator rights, clean removal. Built in Docker with the GNU toolchain and NSIS, so it needs no Microsoft software. Unsigned at first, so explain the SmartScreen warning in the README |
 
 Setup on Windows has only the microphone check and the "Try it here" field. Confirm in milestone 0 that the engine compiles with MSVC and gives the same text as on Linux.
 
@@ -454,7 +454,7 @@ Change the design if the answers require it, before building the rest.
 
 **4. Release 1.0 for Linux:** README, licences, accessibility check, release on GitHub.
 
-**5. Windows,** in the same order: probe, complete dictation, settings, release.
+**5. Windows,** in the same order: probe, complete dictation, settings, release. Approved by the owner to come before milestones 2 to 4.
 
 ## 13. Testing
 
@@ -493,4 +493,4 @@ Change the design if the answers require it, before building the rest.
 - sending anything to the friend: the owner does that
 - changing a rule in section 2 or the design in section 5
 - installing software on the owner's Mac
-- starting the Windows version, which needs a tester
+- publishing the Windows version, which needs a tester first

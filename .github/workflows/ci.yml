@@ -155,6 +155,14 @@ jobs:
             & $test.FullName; if ($LASTEXITCODE) { $failed++ }
           }
           exit $failed
+      # The Windows 11 machine still shows the privacy questions of its first start, above everything else.
+      - name: Uncover the desktop
+        if: always() && matrix.machine == 'windows-11-arm'
+        shell: pwsh
+        run: |
+          Get-Process | Where-Object MainWindowTitle | Format-Table Id, ProcessName, MainWindowTitle
+          Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 3
       - name: Real windows, keys and clipboard
         if: always()
         timeout-minutes: 3

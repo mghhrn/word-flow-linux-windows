@@ -93,7 +93,8 @@ Check 'the report names nobody' (-not ($text -match [regex]::Escape($env:USERNAM
 
 # Gone without a trace.
 Start-Process "$app\uninstall.exe" '/S' -Wait
-Check 'the program folder is gone' (WaitFor { -not (Test-Path $app) })
+Check 'the program folder is gone' (WaitFor { -not (Test-Path $app) } 40)
+if (Test-Path $app) { Get-ChildItem $app -Recurse | ForEach-Object { Write-Host "  left: $($_.FullName)" } }
 Check 'the running copy ended' ((Running).Count -eq 0)
 Check 'the settings are gone' (-not (Test-Path "$env:APPDATA\Word Flow"))
 Check 'the languages are gone' (-not (Test-Path "$env:LOCALAPPDATA\Word Flow"))

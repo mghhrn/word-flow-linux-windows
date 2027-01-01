@@ -43,6 +43,20 @@ VIAddVersionKey "LegalCopyright" "Copyright 2026 Mahdi Ghaharian. Apache License
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
+; Windows, or a virus scanner, can hold the program for a moment after it ended. Tries for 15 s.
+!macro DeleteProgram
+  StrCpy $0 0
+  ${Do}
+    ClearErrors
+    Delete "$INSTDIR\word-flow.exe"
+    ${IfNot} ${FileExists} "$INSTDIR\word-flow.exe"
+      ${Break}
+    ${EndIf}
+    Sleep 250
+    IntOp $0 $0 + 1
+  ${LoopUntil} $0 >= 60
+!macroend
+
 Function .onInit
   ${IfNot} ${AtLeastWin10}
   ${OrIfNot} ${RunningX64}
@@ -56,6 +70,7 @@ Section
   ; An older copy may be running, and its files could not be replaced.
   ${If} ${FileExists} "$INSTDIR\word-flow.exe"
     ExecWait '"$INSTDIR\word-flow.exe" --quit'
+    !insertmacro DeleteProgram
   ${EndIf}
   SetOutPath "$INSTDIR"
   File "${STAGE}\word-flow.exe"
@@ -88,7 +103,7 @@ Section Uninstall
   DeleteRegValue HKCU "${APPROVED}" "${NAME}"
 
   ; Only what was installed, in case something else is in the folder.
-  Delete "$INSTDIR\word-flow.exe"
+  !insertmacro DeleteProgram
   Delete "$INSTDIR\licences.txt"
   Delete "$INSTDIR\test\jfk.wav"
   !include "${STAGE}\models.nsh"
