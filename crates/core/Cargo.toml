@@ -1,0 +1,15 @@
+[package]
+name = "wordflow-core"
+description = "Word Flow's logic that is the same on every system. Makes no system calls."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+unicode-normalization = "0.1"
+unicode-properties = "0.1"
+unicode-segmentation = "1"

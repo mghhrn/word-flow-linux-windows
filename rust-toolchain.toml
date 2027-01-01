@@ -1,0 +1,4 @@
+# The version Ubuntu 26.04 ships, so a package built there uses the same compiler as CI.
+[toolchain]
+channel = "1.93.1"
+components = ["clippy", "rustfmt"]

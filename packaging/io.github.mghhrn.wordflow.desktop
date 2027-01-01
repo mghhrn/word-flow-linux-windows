@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Word Flow
+Comment=Hold a key, speak, and the text appears
+Exec=word-flow
+Icon=io.github.mghhrn.wordflow
+Categories=Utility;Accessibility;GTK;
+Keywords=dictation;speech;voice;
+StartupNotify=true

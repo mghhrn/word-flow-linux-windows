@@ -1,0 +1,56 @@
+[Unit]
+Description=Word Flow keyboard service (notices only the key you hold to dictate)
+Documentation=https://github.com/mghhrn/word-flow-linux-windows
+
+[Service]
+ExecStart=/usr/libexec/word-flow-keywatch
+Restart=on-failure
+RestartSec=1
+
+# Its own user. The group may read keyboards, and nothing else here can.
+User=word-flow-keys
+Group=input
+RuntimeDirectory=word-flow
+RuntimeDirectoryMode=0755
+UMask=0077
+
+DevicePolicy=closed
+DeviceAllow=char-input r
+
+# No network, no other files, no other programs, no way to gain rights. PrivateUsers is missing on purpose: with it the
+# kernel would no longer tell which user is connected.
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+PrivateNetwork=yes
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateIPC=yes
+PrivateMounts=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+# What was typed must not end up in a crash dump.
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,29 @@
+[package]
+name = "wordflow-linux-app"
+description = "Word Flow for Linux. At this stage a test app that finds out what works on a computer."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "word-flow"
+path = "src/main.rs"
+
+[dependencies]
+wordflow-core.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+wordflow-engine.workspace = true
+wordflow-keywatch = { path = "../linux-keywatch" }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_20"] }
+# Only for its newer functions: printing for a second start of the app.
+gio = { version = "0.22", features = ["v2_80"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_8"] }
+pipewire = "0.10"
+x11rb = { version = "0.13", features = ["xfixes"] }
+xkbcommon = { version = "0.9", default-features = false }

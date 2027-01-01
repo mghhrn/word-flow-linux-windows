@@ -1,0 +1,9 @@
+{
+  "uuid": "wordflow@mghhrn.github.io",
+  "name": "Word Flow",
+  "description": "Inserts dictated text and shows the Word Flow capsule. Works only with the Word Flow app.",
+  "version-name": "0.1.0",
+  "shell-version": ["50"],
+  "session-modes": ["user"],
+  "url": "https://github.com/mghhrn/word-flow-linux-windows"
+}

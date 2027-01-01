@@ -1,0 +1,17 @@
+[package]
+name = "wordflow-dev"
+description = "Developer tool. Never shipped"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "dev"
+path = "src/main.rs"
+
+[dependencies]
+wordflow-core.workspace = true
+wordflow-engine.workspace = true
+wordflow-packs.workspace = true

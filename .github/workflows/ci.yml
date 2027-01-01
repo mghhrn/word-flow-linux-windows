@@ -1,0 +1,93 @@
+# Builds and tests everything on both systems, so that a change for one cannot break the other unnoticed.
+name: CI
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    steps:
+      - name: Tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git file dpkg-dev build-essential pkg-config \
+            rustc cargo rust-clippy rustfmt clang libclang-dev libgtk-4-dev libadwaita-1-dev libpipewire-0.3-dev \
+            desktop-file-utils nodejs
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            vendor
+            models
+          key: ubuntu-${{ hashFiles('Cargo.lock', 'scripts/fetch-engine.sh') }}
+      - name: Engine and models
+        run: sh scripts/fetch-engine.sh
+      - name: Format
+        # Not --all: that would also rewrite the engine in vendor/.
+        run: >-
+          cargo fmt --check -p wordflow-core -p wordflow-engine -p wordflow-packs -p wordflow-keywatch
+          -p wordflow-linux-app -p wordflow-dev
+      - name: Findings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --locked --workspace
+      - name: The same text as the Mac app
+        run: |
+          cargo run --locked --release -p wordflow-dev -- same testdata
+          cargo run --locked --release -p wordflow-dev -- same testdata/fa fa
+      - name: The extension is valid JavaScript
+        run: for file in gnome-extension/*.js; do node --input-type=module --check < "$file"; done
+      - name: Package
+        run: |
+          packaging/build-deb.sh "~ci${{ github.run_number }}"
+          desktop-file-validate packaging/io.github.mghhrn.wordflow.desktop
+          dpkg-deb --info dist/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: dist/*.deb
+
+  # The virtual keyboard needs the kernel of the machine itself, not of a container.
+  keyboard-service:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      - name: The whole service with a virtual keyboard
+        run: |
+          cargo test --locked -p wordflow-keywatch --no-run
+          sudo modprobe uinput
+          sudo -E env "PATH=$PATH" cargo test --locked -p wordflow-keywatch -- --include-ignored
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            vendor
+            models
+          key: windows-${{ hashFiles('Cargo.lock', 'scripts/fetch-engine.sh') }}
+      - name: Engine and models
+        shell: bash
+        run: sh scripts/fetch-engine.sh
+      - name: Findings
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --locked
+      - name: The same text as the Mac app
+        run: |
+          cargo run --locked --release -p wordflow-dev -- same testdata
+          cargo run --locked --release -p wordflow-dev -- same testdata/fa fa

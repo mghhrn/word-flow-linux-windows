@@ -1,0 +1,30 @@
+[workspace]
+resolver = "3"
+exclude = ["vendor"]
+members = ["crates/core", "crates/engine", "crates/packs", "crates/linux-keywatch", "crates/linux-app", "crates/dev"]
+# What builds on every system. The Linux crates are named explicitly where they can be built.
+default-members = ["crates/core", "crates/engine", "crates/packs", "crates/dev"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.93"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+wordflow-core = { path = "crates/core" }
+wordflow-engine = { path = "crates/engine" }
+wordflow-packs = { path = "crates/packs" }
+# Fetched by scripts/fetch-engine.sh at the commit the Mac app uses.
+tinyasr = { path = "vendor/tinyasr" }
+
+[profile.release]
+codegen-units = 1
+# Optimising across crates changes how the engine rounds, and with it a comma here and there. Without it, this app and
+# the Mac app write the same text.
+lto = "off"
+
+# Recognition is unusably slow without optimisation, also in tests.
+[profile.dev.package.tinyasr]
+opt-level = 3

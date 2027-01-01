@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ]; then
+    if [ -d /run/systemd/system ]; then
+        systemctl disable --now --quiet word-flow-keywatch.service || true
+    else
+        systemctl disable --quiet word-flow-keywatch.service || true
+    fi
+fi

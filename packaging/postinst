@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    systemd-sysusers word-flow.conf
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        systemctl enable --quiet word-flow-keywatch.service
+        systemctl restart word-flow-keywatch.service || true
+    else
+        # No running system, as in a container. It starts with the next boot.
+        systemctl enable --quiet word-flow-keywatch.service || true
+    fi
+fi
